@@ -1,0 +1,9 @@
+card_name,cost,damage,healing,armor,card_type,effects
+Frost Bolt,1,3,0,0,spell,
+Battle Cleric,2,2,4,0,minion,
+Shield Maiden,3,0,0,12,minion,taunt
+Lightning Strike,3,7,0,0,spell,burn_2
+Vampiric Touch,4,6,0,0,spell,lifesteal
+Healing Circle,4,0,10,0,spell,
+Armored Knight,5,4,0,8,minion,taunt
+Fireball,6,15,0,0,spell,burn_3
