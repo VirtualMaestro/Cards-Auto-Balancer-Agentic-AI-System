@@ -20,7 +20,7 @@ import pandas as pd
 
 from src import config
 from src.orchestration import BalanceStateDict, Metrics
-from src.database.config import async_session_factory
+from src.database.config import async_session_factory, init_database
 from src.models.card import Card
 from src.models.game_state import BalanceGoals, GameConfig
 from src.service.balancing_service import BalancingService, BalancingServiceError, SessionNotFoundError
@@ -114,6 +114,8 @@ async def init_service_with_database() -> BalancingService:
     global _global_service, _global_session_manager, _db_session
 
     if _global_service is None:
+        await init_database()
+
         # Create persistent database session
         _db_session = async_session_factory()
 
@@ -1742,7 +1744,7 @@ def create_ui() -> gr.Blocks:
     with gr.Blocks(title="Card Battle Auto-Balancer") as app:
         _ = gr.Markdown("""
             # 🎮 Card Battle Auto-Balancer
-            ### Multi-Agent AI System using LangGraph & GPT-4o-mini
+            ### Multi-Agent AI System using LangGraph & GPT-6 Luna
 
             Upload your card dataset, configure game game_config, and let the multi-agent system automatically balance your cards!
 

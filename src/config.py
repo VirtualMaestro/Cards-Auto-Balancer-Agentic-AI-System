@@ -5,6 +5,7 @@ in one place for easy maintenance and modification.
 """
 
 import os
+from typing import Literal
 
 # =============================================================================
 # LangGraph Agent Settings
@@ -52,8 +53,8 @@ PROPOSAL_EVALUATION_SIMULATIONS: int = int(os.getenv(
 # =============================================================================
 
 # Model configuration
-LLM_MODEL: str = "gpt-4o-mini"  # OpenAI model to use
-LLM_TEMPERATURE: float = 0.3    # Sampling temperature (0.0=deterministic, 2.0=creative)
+LLM_MODEL: str = "gpt-6-luna"  # OpenAI model to use
+LLM_REASONING_EFFORT: Literal["none", "low", "medium", "high"] = "low"  # Higher = more reasoning tokens = higher cost
 LLM_MAX_RETRIES: int = 3        # Maximum retry attempts on API failures
 LLM_TIMEOUT_SECONDS: float = 120.0  # LLM API timeout in seconds (2 minutes)
 

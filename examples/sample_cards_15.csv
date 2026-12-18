@@ -1,0 +1,16 @@
+card_name,cost,damage,healing,armor,card_type,effects
+Fireball,3,40,0,0,spell,
+Frostbolt,2,25,0,0,spell,
+Lightning,5,60,0,0,spell,
+Heal,2,0,30,0,spell,
+Shield,1,0,0,0,spell,
+Goblin,2,15,0,20,minion,
+Archer,3,20,0,25,minion,
+Tank,4,10,0,50,minion,taunt
+Assassin,4,30,0,20,minion,
+Dragon,7,50,0,60,minion,
+Buff,3,0,0,0,spell,
+Poison,2,10,0,0,spell,
+Pyromancer,5,30,0,30,minion,burn_3|taunt
+Priest,3,10,20,25,minion,
+Spark,1,12,0,0,spell,

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import config
 from src.orchestration.errors import OrchestratorError
+from src.orchestration.llm_client import LLMError
 from src.orchestration.graph import run_multiagent_orchestrator_streaming
 from src.orchestration.types import AgentType
 from src.orchestration.state import BalanceState, BalanceStateDict, IterationLog, Metrics
@@ -280,6 +281,7 @@ class BalancingService:
         Raises:
             SessionNotFoundError: If session_id not found
             OrchestratorError: If orchestration fails
+            BalancingServiceError: If the LLM is unavailable
 
         Example:
             ```python
@@ -408,10 +410,13 @@ class BalancingService:
                 logger.warning(f"Session {session_id} completed with no state updates")
 
         except Exception as e:
+            # Technical details go to the log only
+            message = e.user_message if isinstance(e, LLMError) else str(e)
+
             # Mark session as failed
             await self.session_manager.update_session_status(
                 session_id,
-                {"status": "failed", "error": str(e)},
+                {"status": "failed", "error": message},
             )
 
             # Broadcast error (if broadcaster provided)
@@ -419,13 +424,15 @@ class BalancingService:
                 try:
                     await broadcaster.broadcast({
                         "type": "error",
-                        "message": str(e),
+                        "message": message,
                         "error_type": type(e).__name__,
                     })
                 except Exception as broadcast_error:
                     logger.error(f"Failed to broadcast error: {broadcast_error}")
 
             logger.error(f"Session {session_id} failed: {e}", exc_info=True)
+            if isinstance(e, LLMError):
+                raise BalancingServiceError(message) from e
             raise OrchestratorError(f"Balancing failed: {e}") from e
 
         finally:

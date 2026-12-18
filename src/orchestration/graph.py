@@ -14,6 +14,7 @@ from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from src import config
+from src.orchestration.llm_client import LLMError
 from src.orchestration.orchestrator import BalancingOrchestrator
 from src.orchestration.state import BalanceState, BalanceStateDict
 from src.models.card import Card
@@ -193,6 +194,8 @@ async def orchestrate_node(state: BalanceState) -> dict[str, Any]:
 
     try:
         updated_state = await orchestrator.balance_iteration(state)
+    except LLMError:
+        raise  # LLM unavailable: stop the run instead of counting empty iterations
     except Exception as exc:  # pragma: no cover - defensive fallback
         logger.error(f"Orchestration failed: {exc}", exc_info=True)
         return {"iteration": state.iteration + 1}

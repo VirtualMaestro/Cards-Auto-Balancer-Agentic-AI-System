@@ -11,7 +11,7 @@ import os
 from typing import Any, cast
 
 from dotenv import load_dotenv
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, RateLimitError
 from openai.types.chat.chat_completion import ChatCompletion
 from openai.types.chat.completion_create_params import ResponseFormat
 
@@ -57,14 +57,12 @@ class AsyncLLMClient:
     def __init__(
         self,
         model: str = config.LLM_MODEL,
-        temperature: float = config.LLM_TEMPERATURE,
         max_retries: int = config.LLM_MAX_RETRIES,
     ):
         """Initialize async LLM client.
 
         Args:
-            model: OpenAI model to use (default from config: gpt-4o-mini)
-            temperature: Sampling temperature (default from config: 0.3)
+            model: OpenAI model to use (default from config: gpt-6-luna)
             max_retries: Maximum retry attempts on failure (default from config: 3)
 
         Raises:
@@ -90,14 +88,12 @@ class AsyncLLMClient:
             max_retries=0,  # We handle retries ourselves with exponential backoff
         )
         self.model = model
-        self.temperature = temperature
         self.max_retries = max_retries
         self._closed = False
 
     async def invoke(
         self,
         prompt: str,
-        temperature: float | None = None,
         response_format: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Invoke LLM with prompt and return parsed JSON response.
@@ -106,7 +102,6 @@ class AsyncLLMClient:
 
         Args:
             prompt: The prompt to send to the LLM
-            temperature: Override default temperature (optional)
             response_format: Response format specification (e.g., {"type": "json_object"})
 
         Returns:
@@ -115,7 +110,6 @@ class AsyncLLMClient:
         Raises:
             LLMError: If all retry attempts fail (includes user message + technical details)
         """
-        temp = temperature if temperature is not None else self.temperature
         resp_format = response_format or {"type": "json_object"}
 
         last_error: Exception | None = None
@@ -126,9 +120,16 @@ class AsyncLLMClient:
                 response: ChatCompletion = await self.client.chat.completions.create(
                     model=self.model,
                     messages=[{"role": "user", "content": prompt}],
-                    temperature=temp,
+                    reasoning_effort=config.LLM_REASONING_EFFORT,
                     response_format=cast(ResponseFormat, cast(object, resp_format)),
                 )
+
+                if response.usage:
+                    logger.info(
+                        f"LLM usage: model={self.model} "
+                        f"input_tokens={response.usage.prompt_tokens} "
+                        f"output_tokens={response.usage.completion_tokens}"
+                    )
 
                 # Extract content
                 content = response.choices[0].message.content
@@ -191,6 +192,12 @@ class AsyncLLMClient:
 
             except Exception as e:
                 last_error = e
+                # Retrying cannot help once the account is out of credits
+                if isinstance(e, RateLimitError) and e.type == "insufficient_quota":
+                    raise LLMError(
+                        "The OpenAI account has no credits left. Add credits and try again.",
+                        f"Model: {self.model}\nError: {e}",
+                    ) from e
                 if attempt < self.max_retries - 1:
                     # Exponential backoff
                     wait_time = 2 ** attempt
@@ -221,13 +228,11 @@ class AsyncLLMClient:
     async def invoke_batch(
         self,
         prompts: list[str],
-        temperature: float | None = None,
     ) -> list[dict[str, Any]]:
         """Invoke multiple LLM prompts in parallel.
 
         Args:
             prompts: List of prompts to send
-            temperature: Override default temperature (optional)
 
         Returns:
             List of parsed JSON responses (same order as prompts)
@@ -235,7 +240,7 @@ class AsyncLLMClient:
         Raises:
             LLMError: If any invocation fails after retries
         """
-        tasks = [self.invoke(prompt, temperature) for prompt in prompts]
+        tasks = [self.invoke(prompt) for prompt in prompts]
         results = await asyncio.gather(*tasks)
         return results
 
@@ -267,7 +272,6 @@ def get_global_async_client() -> AsyncLLMClient:
 
 async def invoke_llm_async(
     prompt: str,
-    temperature: float | None = None
 ) -> dict[str, Any]:
     """Convenience function to invoke LLM with prompt asynchronously.
 
@@ -275,7 +279,6 @@ async def invoke_llm_async(
 
     Args:
         prompt: The prompt to send
-        temperature: Override default temperature
 
     Returns:
         Parsed JSON response as dictionary
@@ -284,4 +287,4 @@ async def invoke_llm_async(
         LLMError: If LLM invocation fails after retries
     """
     client = get_global_async_client()
-    return await client.invoke(prompt, temperature=temperature)
+    return await client.invoke(prompt)

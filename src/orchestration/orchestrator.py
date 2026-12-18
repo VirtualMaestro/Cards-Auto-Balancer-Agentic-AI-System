@@ -9,7 +9,7 @@ import logging
 from typing import Any, cast
 
 from src import config
-from src.orchestration.llm_client import AsyncLLMClient
+from src.orchestration.llm_client import AsyncLLMClient, LLMError
 from src.orchestration.agents.base_agent import StrategyAgent
 from src.orchestration.errors import OrchestratorError
 from src.orchestration.registry import AgentRegistry
@@ -19,6 +19,13 @@ from src.models.card import Card, CardParameter
 from src.simulation.game_simulator import GameSimulator
 
 logger = logging.getLogger(__name__)
+
+
+def _find_llm_error(error: BaseException | None) -> LLMError | None:
+    """Return the LLMError that caused an agent failure, if any."""
+    while error is not None and not isinstance(error, LLMError):
+        error = error.__cause__
+    return error
 
 
 class BalancingOrchestrator:
@@ -84,6 +91,7 @@ class BalancingOrchestrator:
 
         Raises:
             OrchestratorError: If iteration fails
+            LLMError: If every agent failed because the LLM is unavailable
         """
         try:
             logger.info(
@@ -139,6 +147,8 @@ class BalancingOrchestrator:
 
             return updated_state
 
+        except LLMError:
+            raise
         except Exception as e:
             logger.error(f"Orchestrator iteration {state.iteration} failed: {e}")
             raise OrchestratorError(f"Iteration failed: {e}") from e
@@ -173,6 +183,11 @@ class BalancingOrchestrator:
                     f"Agent {result.agent_name} proposed {len(result.proposed_changes)} changes "
                     f"(predicted fitness: {result.predicted_fitness:.3f})"
                 )
+
+        # Every agent lost the LLM: the next iteration would fail the same way
+        llm_errors = [_find_llm_error(r) for r in results if isinstance(r, Exception)]
+        if llm_errors and len(llm_errors) == len(results) and llm_errors[0] and all(llm_errors):
+            raise llm_errors[0]
 
         return proposals
 
