@@ -200,4 +200,4 @@ LangGraph, OpenAI API, Gradio, FastAPI, SQLAlchemy, Pydantic v2, NumPy, Plotly
 
 ## 📝 License
 
-MIT
+[MIT](LICENSE)
